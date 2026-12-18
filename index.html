@@ -2,9 +2,59 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Jogo do Gato Sudoku</title>
+    <title>MewDoku — Jogo do Gato Sudoku</title>
+    <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    
+    <div class="app">
+        <header class="topbar">
+            <button id="btn-back" class="icon-btn" title="Voltar">←</button>
+            <div class="stats">
+                <div class="stat"><span class="stat-label">Nível</span><span id="level-num" class="stat-value">1</span></div>
+                <div class="stat"><span class="stat-label">Pontuação</span><span id="score-num" class="stat-value">0</span></div>
+            </div>
+            <button id="btn-settings" class="icon-btn" title="Configurações">⚙</button>
+        </header>
+
+        <div id="lives" class="lives"></div>
+
+        <div class="rules-hint">
+            <span>🐱 1 gato por cor</span>
+            <span>🐱 1 gato por linha e coluna</span>
+            <span>🐱 Gatos não podem se tocar</span>
+        </div>
+
+        <main id="board-container"></main>
+
+        <div id="message" class="message hidden"></div>
+
+        <footer class="toolbar">
+            <button id="btn-restart" class="tool-btn" title="Reiniciar nível">↺</button>
+            <button id="btn-hint" class="tool-btn" title="Dica">💡</button>
+        </footer>
+
+        <div id="win-overlay" class="overlay hidden">
+            <div class="win-card">
+                <div class="win-emoji">🎉🐱</div>
+                <h2>Nível completo!</h2>
+                <button id="btn-next" class="primary-btn">Próximo nível</button>
+            </div>
+        </div>
+
+        <div id="gameover-overlay" class="overlay hidden">
+            <div class="win-card">
+                <div class="win-emoji">😿</div>
+                <h2>Game over!</h2>
+                <p class="win-sub">Suas vidas acabaram.</p>
+                <button id="btn-retry" class="primary-btn">Tentar de novo</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/rules.js"></script>
+    <script src="js/generator.js"></script>
+    <script src="js/levels.js"></script>
+    <script src="js/board.js"></script>
+    <script src="js/main.js"></script>
 </body>
 </html>

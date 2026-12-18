@@ -1,0 +1,255 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    height: 100%;
+}
+
+body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #fdf6ef;
+    color: #6b4f3a;
+    display: flex;
+    justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+}
+
+.app {
+    width: 100%;
+    max-width: 480px;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 12px 16px 24px;
+}
+
+/* Header */
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+}
+
+.icon-btn {
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,.08);
+    font-size: 20px;
+    color: #8a6d54;
+    cursor: pointer;
+}
+
+.stats {
+    display: flex;
+    gap: 32px;
+}
+
+.stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.stat-label {
+    font-size: 14px;
+    color: #a08a76;
+}
+
+.stat-value {
+    font-size: 22px;
+    font-weight: 700;
+    color: #7a5c42;
+}
+
+/* Lives */
+.lives {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin: 10px 0 4px;
+    font-size: 26px;
+    min-height: 34px;
+}
+
+.life {
+    transition: filter .2s, transform .2s;
+}
+
+.life.lost {
+    filter: grayscale(1) opacity(.35);
+    transform: scale(.85);
+}
+
+/* Rules hint */
+.rules-hint {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin: 12px 0 16px;
+}
+
+.rules-hint span {
+    background: #fff;
+    border-radius: 12px;
+    padding: 6px 12px;
+    font-size: 12px;
+    color: #8a6d54;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+}
+
+/* Board */
+#board-container {
+    display: flex;
+    justify-content: center;
+}
+
+.board {
+    display: grid;
+    gap: 3px;
+    background: #fff;
+    padding: 8px;
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.08);
+}
+
+.cell {
+    aspect-ratio: 1;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(14px, 4.5vw, 26px);
+    cursor: pointer;
+    transition: transform .08s, filter .15s;
+}
+
+.cell:active {
+    transform: scale(.92);
+}
+
+.cell.marked::after {
+    content: '✕';
+    color: rgba(60, 40, 30, .55);
+    font-weight: 700;
+}
+
+.cell.cat::after {
+    content: '🐱';
+}
+
+.cell.conflict {
+    outline: 3px solid #e2543e;
+    outline-offset: -3px;
+    filter: brightness(.9);
+}
+
+.cell.hint {
+    outline: 3px dashed #f0a500;
+    outline-offset: -3px;
+}
+
+/* Region colors (pastel palette) */
+.region-0 { background: #f3a6c3; }
+.region-1 { background: #b08968; }
+.region-2 { background: #a8d5a2; }
+.region-3 { background: #5ec4bd; }
+.region-4 { background: #f6b26b; }
+.region-5 { background: #9d8bd4; }
+.region-6 { background: #e8c95a; }
+.region-7 { background: #a3c4dd; }
+.region-8 { background: #f29bb0; }
+.region-9 { background: #8fd0c8; }
+.region-10 { background: #d9b8e6; }
+.region-11 { background: #c9d97e; }
+
+/* Message */
+.message {
+    text-align: center;
+    margin-top: 14px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #c0392b;
+    min-height: 22px;
+}
+
+.message.hidden {
+    visibility: hidden;
+}
+
+/* Toolbar */
+.toolbar {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    margin-top: auto;
+    padding-top: 18px;
+}
+
+.tool-btn {
+    width: 58px;
+    height: 58px;
+    border: none;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 3px 8px rgba(0,0,0,.1);
+    font-size: 26px;
+    cursor: pointer;
+}
+
+/* Win overlay */
+.overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(60, 40, 30, .45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+}
+
+.overlay.hidden {
+    display: none;
+}
+
+.win-card {
+    background: #fff;
+    border-radius: 20px;
+    padding: 32px 40px;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,.2);
+}
+
+.win-emoji {
+    font-size: 48px;
+    margin-bottom: 12px;
+}
+
+.win-card h2 {
+    color: #7a5c42;
+    margin-bottom: 8px;
+}
+
+.win-sub {
+    color: #a08a76;
+    margin-bottom: 20px;
+}
+
+.primary-btn {
+    background: #5ec4bd;
+    color: #fff;
+    border: none;
+    border-radius: 14px;
+    padding: 12px 28px;
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+}
