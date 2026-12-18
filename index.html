@@ -29,8 +29,10 @@
         <div id="message" class="message hidden"></div>
 
         <footer class="toolbar">
+            <button id="btn-undo" class="tool-btn" title="Desfazer">↩</button>
             <button id="btn-restart" class="tool-btn" title="Reiniciar nível">↺</button>
-            <button id="btn-hint" class="tool-btn" title="Dica">💡</button>
+            <button id="btn-hint" class="tool-btn has-badge" title="Dica">💡<span id="hint-badge" class="badge">5</span></button>
+            <button id="btn-detect" class="tool-btn has-badge" title="Detector de gatos">🐭<span id="detect-badge" class="badge">2</span></button>
         </footer>
 
         <div id="win-overlay" class="overlay hidden">
@@ -47,6 +49,27 @@
                 <h2>Game over!</h2>
                 <p class="win-sub">Suas vidas acabaram.</p>
                 <button id="btn-retry" class="primary-btn">Tentar de novo</button>
+            </div>
+        </div>
+
+        <div id="settings-overlay" class="overlay hidden">
+            <div class="win-card">
+                <h2>Configurações</h2>
+                <label class="setting-row">
+                    <input type="checkbox" id="opt-autox" checked>
+                    <span>Marcar ✕ automático</span>
+                </label>
+                <button id="btn-levels" class="primary-btn">Escolher nível</button>
+                <button id="btn-reset-progress" class="secondary-btn">Zerar progresso</button>
+                <button id="btn-close-settings" class="secondary-btn">Fechar</button>
+            </div>
+        </div>
+
+        <div id="levels-overlay" class="overlay hidden">
+            <div class="win-card">
+                <h2>Níveis</h2>
+                <div id="levels-grid" class="levels-grid"></div>
+                <button id="btn-close-levels" class="secondary-btn">Fechar</button>
             </div>
         </div>
     </div>

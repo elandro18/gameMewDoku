@@ -189,7 +189,7 @@ body {
 .toolbar {
     display: flex;
     justify-content: center;
-    gap: 40px;
+    gap: 22px;
     margin-top: auto;
     padding-top: 18px;
 }
@@ -203,6 +203,118 @@ body {
     box-shadow: 0 3px 8px rgba(0,0,0,.1);
     font-size: 26px;
     cursor: pointer;
+    position: relative;
+}
+
+.tool-btn:disabled {
+    opacity: .45;
+    cursor: default;
+}
+
+.tool-btn .badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    background: #e2543e;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    min-width: 22px;
+    height: 22px;
+    line-height: 22px;
+    border-radius: 11px;
+    text-align: center;
+    padding: 0 4px;
+}
+
+.secondary-btn {
+    background: #eee4da;
+    color: #7a5c42;
+    border: none;
+    border-radius: 14px;
+    padding: 10px 24px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 10px;
+    display: block;
+    width: 100%;
+}
+
+.setting-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 8px 0 16px;
+    font-size: 15px;
+    color: #7a5c42;
+    cursor: pointer;
+}
+
+.setting-row input {
+    width: 20px;
+    height: 20px;
+    accent-color: #5ec4bd;
+}
+
+.levels-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin: 16px 0;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.level-btn {
+    aspect-ratio: 1;
+    border: none;
+    border-radius: 12px;
+    background: #5ec4bd;
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.level-btn.locked {
+    background: #e0d5c9;
+    color: #a08a76;
+    cursor: default;
+}
+
+.level-btn.done {
+    background: #f0a500;
+}
+
+/* Animações */
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+}
+
+.cell.conflict {
+    animation: shake .25s ease-in-out 2;
+}
+
+@keyframes pop {
+    0% { transform: scale(.5); }
+    70% { transform: scale(1.15); }
+    100% { transform: scale(1); }
+}
+
+.cell.cat::after {
+    animation: pop .25s ease-out;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: scale(.9); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+.win-card {
+    animation: fadeIn .25s ease-out;
 }
 
 /* Win overlay */

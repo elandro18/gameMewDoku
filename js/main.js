@@ -3,11 +3,16 @@
     await Levels.init();
 
     const MAX_LIVES = 3;
+    const MAX_HINTS = 5;
+    const MAX_DETECTS = 2;
+
     let levelNum = parseInt(localStorage.getItem('mewdoku_level')) || 1;
     let score = parseInt(localStorage.getItem('mewdoku_score')) || 0;
+    let completed = JSON.parse(localStorage.getItem('mewdoku_completed') || '[]');
+    let autoX = localStorage.getItem('mewdoku_autox') !== '0';
+
     let level = null;
-    let lives = MAX_LIVES;
-    let gameOver = false;
+    let lives, hints, detects, usedHint, gameOver;
 
     const $ = (id) => document.getElementById(id);
     const msg = $('message');
@@ -18,10 +23,21 @@
         ).join('');
     }
 
+    function renderTools() {
+        $('hint-badge').textContent = hints;
+        $('detect-badge').textContent = detects;
+        $('btn-hint').disabled = hints <= 0;
+        $('btn-detect').disabled = detects <= 0;
+        $('btn-undo').disabled = !Board.canUndo();
+    }
+
     function loadLevel(n) {
         levelNum = n;
         level = Levels.get(n);
         lives = MAX_LIVES;
+        hints = MAX_HINTS;
+        detects = MAX_DETECTS;
+        usedHint = false;
         gameOver = false;
         renderLives();
         $('level-num').textContent = n;
@@ -29,7 +45,9 @@
         $('win-overlay').classList.add('hidden');
         $('gameover-overlay').classList.add('hidden');
         msg.classList.add('hidden');
+        Board.setAutoX(autoX);
         Board.mount($('board-container'), level, onBoardChange);
+        renderTools();
     }
 
     function loseLife() {
@@ -55,38 +73,119 @@
         } else {
             msg.classList.add('hidden');
         }
+        renderTools();
         if (Rules.isSolved(Board.getState(), Board.getRegions(), size)) {
-            score += Board.getSize() * 10;
-            localStorage.setItem('mewdoku_score', score);
-            localStorage.setItem('mewdoku_level', levelNum + 1);
-            $('score-num').textContent = score;
-            setTimeout(() => $('win-overlay').classList.remove('hidden'), 300);
+            onWin();
         }
     }
 
-    $('btn-next').addEventListener('click', () => loadLevel(levelNum + 1));
-    $('btn-retry').addEventListener('click', () => loadLevel(levelNum));
-    $('btn-restart').addEventListener('click', () => Board.reset());
-    $('btn-back').addEventListener('click', () => {
-        if (levelNum > 1) loadLevel(levelNum - 1);
-    });
+    function onWin() {
+        if (!completed.includes(levelNum)) {
+            // Pontos: base por tamanho + bônus por vidas + bônus sem dica.
+            score += Board.getSize() * 10 + lives * 25 + (usedHint ? 0 : 50);
+            completed.push(levelNum);
+            localStorage.setItem('mewdoku_score', score);
+            localStorage.setItem('mewdoku_completed', JSON.stringify(completed));
+        }
+        localStorage.setItem('mewdoku_level', Math.max(levelNum + 1, parseInt(localStorage.getItem('mewdoku_level')) || 1));
+        $('score-num').textContent = score;
+        setTimeout(() => $('win-overlay').classList.remove('hidden'), 300);
+    }
+
+    // --- Ferramentas ---
+
     $('btn-hint').addEventListener('click', () => {
-        if (!level.solution) return;
-        // Revela uma célula da solução que ainda não tem gato.
+        if (hints <= 0 || gameOver) return;
+        const solution = Generator.solve(Board.getRegions(), Board.getSize());
+        if (!solution) return;
         const size = Board.getSize();
         const state = Board.getState();
         for (let r = 0; r < size; r++) {
-            const c = level.solution[r];
-            if (state[r][c] !== Rules.CAT) {
-                Board.showHint(r, c);
+            if (state[r][solution[r]] !== Rules.CAT) {
+                hints--;
+                usedHint = true;
+                renderTools();
+                Board.showHint(r, solution[r]);
                 return;
             }
         }
     });
+
+    $('btn-detect').addEventListener('click', () => {
+        if (detects <= 0 || gameOver) return;
+        detects--;
+        renderTools();
+        Board.detectConflicts();
+    });
+
+    $('btn-undo').addEventListener('click', () => {
+        if (!gameOver) Board.undo();
+    });
+
+    $('btn-restart').addEventListener('click', () => {
+        if (!gameOver) Board.reset();
+    });
+
+    // --- Navegação ---
+
+    $('btn-next').addEventListener('click', () => loadLevel(levelNum + 1));
+    $('btn-retry').addEventListener('click', () => loadLevel(levelNum));
+    $('btn-back').addEventListener('click', () => {
+        if (levelNum > 1) loadLevel(levelNum - 1);
+    });
+
+    // --- Configurações ---
+
     $('btn-settings').addEventListener('click', () => {
-        msg.textContent = 'Configurações em breve!';
-        msg.classList.remove('hidden');
-        setTimeout(() => msg.classList.add('hidden'), 1500);
+        $('opt-autox').checked = autoX;
+        $('settings-overlay').classList.remove('hidden');
+    });
+    $('btn-close-settings').addEventListener('click', () => {
+        $('settings-overlay').classList.add('hidden');
+    });
+    $('opt-autox').addEventListener('change', (e) => {
+        autoX = e.target.checked;
+        Board.setAutoX(autoX);
+        localStorage.setItem('mewdoku_autox', autoX ? '1' : '0');
+    });
+    $('btn-reset-progress').addEventListener('click', () => {
+        localStorage.removeItem('mewdoku_level');
+        localStorage.removeItem('mewdoku_score');
+        localStorage.removeItem('mewdoku_completed');
+        score = 0;
+        completed = [];
+        $('settings-overlay').classList.add('hidden');
+        loadLevel(1);
+    });
+
+    // --- Seleção de níveis ---
+
+    $('btn-levels').addEventListener('click', () => {
+        $('settings-overlay').classList.add('hidden');
+        const maxUnlocked = parseInt(localStorage.getItem('mewdoku_level')) || 1;
+        const grid = $('levels-grid');
+        grid.innerHTML = '';
+        const total = Math.max(maxUnlocked + 3, 12);
+        for (let i = 1; i <= total; i++) {
+            const btn = document.createElement('button');
+            btn.className = 'level-btn';
+            btn.textContent = i;
+            if (completed.includes(i)) btn.classList.add('done');
+            if (i > maxUnlocked) {
+                btn.classList.add('locked');
+                btn.disabled = true;
+            } else {
+                btn.addEventListener('click', () => {
+                    $('levels-overlay').classList.add('hidden');
+                    loadLevel(i);
+                });
+            }
+            grid.appendChild(btn);
+        }
+        $('levels-overlay').classList.remove('hidden');
+    });
+    $('btn-close-levels').addEventListener('click', () => {
+        $('levels-overlay').classList.add('hidden');
     });
 
     loadLevel(levelNum);

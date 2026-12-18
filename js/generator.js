@@ -81,6 +81,36 @@ const Generator = (() => {
         return count;
     }
 
+    // Retorna a primeira solução válida do puzzle (array solution[r] = coluna) ou null.
+    function solve(regions, size) {
+        const colsUsed = new Set();
+        const regsUsed = new Set();
+        const chosen = new Array(size).fill(-1);
+        let found = null;
+
+        function rec(r) {
+            if (found) return;
+            if (r === size) { found = chosen.slice(); return; }
+            for (let c = 0; c < size; c++) {
+                if (colsUsed.has(c) || regsUsed.has(regions[r][c])) continue;
+                let adjacent = false;
+                for (let pr = 0; pr < r && !adjacent; pr++) {
+                    if (chosen[pr] >= 0 && Math.abs(pr - r) <= 1 && Math.abs(chosen[pr] - c) <= 1) adjacent = true;
+                }
+                if (adjacent) continue;
+                chosen[r] = c;
+                colsUsed.add(c);
+                regsUsed.add(regions[r][c]);
+                rec(r + 1);
+                chosen[r] = -1;
+                colsUsed.delete(c);
+                regsUsed.delete(regions[r][c]);
+            }
+        }
+        rec(0);
+        return found;
+    }
+
     // Cresce regiões contíguas a partir dos gatos da solução (seed = célula do gato).
     function buildRegions(solution, size) {
         const regions = Array.from({ length: size }, () => new Array(size).fill(-1));
@@ -119,7 +149,7 @@ const Generator = (() => {
         return null;
     }
 
-    return { generate, generateSolution, buildRegions, countSolutions };
+    return { generate, generateSolution, buildRegions, countSolutions, solve };
 })();
 
 if (typeof module !== 'undefined') module.exports = Generator;

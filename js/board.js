@@ -1,12 +1,16 @@
 // Renderiza o grid e trata a interação. Ciclo por célula: vazio → X → gato → vazio.
+// Mantém pilha de snapshots para undo. Auto-X marca células eliminadas por um gato.
 const Board = (() => {
     let size, regions, state, el, onChange;
+    let history = [];
+    let autoX = true;
 
     function mount(container, level, changeCb) {
         size = level.size;
         regions = level.regions;
         onChange = changeCb;
         state = Array.from({ length: size }, () => new Array(size).fill(0));
+        history = [];
         container.innerHTML = '';
         el = document.createElement('div');
         el.className = 'board';
@@ -26,8 +30,46 @@ const Board = (() => {
         refresh();
     }
 
+    function snapshot() {
+        history.push(state.map(row => row.slice()));
+        if (history.length > 300) history.shift();
+    }
+
+    function undo() {
+        if (!history.length) return false;
+        state = history.pop();
+        refresh();
+        onChange(-1, -1, -1);
+        return true;
+    }
+
+    // Marca X nas células eliminadas por um gato em (r,c): linha, coluna,
+    // adjacência (inclui diagonal) e região.
+    function autoMark(r, c) {
+        for (let i = 0; i < size; i++) {
+            if (state[r][i] === 0) state[r][i] = 1;
+            if (state[i][c] === 0) state[i][c] = 1;
+        }
+        for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+                const nr = r + dr, nc = c + dc;
+                if (nr >= 0 && nr < size && nc >= 0 && nc < size && state[nr][nc] === 0) {
+                    state[nr][nc] = 1;
+                }
+            }
+        }
+        const reg = regions[r][c];
+        for (let i = 0; i < size; i++) {
+            for (let j = 0; j < size; j++) {
+                if (regions[i][j] === reg && state[i][j] === 0) state[i][j] = 1;
+            }
+        }
+    }
+
     function cycle(r, c) {
+        snapshot();
         state[r][c] = (state[r][c] + 1) % 3;
+        if (state[r][c] === Rules.CAT && autoX) autoMark(r, c);
         refresh();
         onChange(r, c, state[r][c]);
     }
@@ -43,27 +85,38 @@ const Board = (() => {
         }
     }
 
-    function getState() { return state; }
-    function getRegions() { return regions; }
-    function getSize() { return size; }
-
-    // Coloca um gato na célula (usado pela dica).
-    function placeCat(r, c) {
-        state[r][c] = Rules.CAT;
+    // Detector: marca X em todas as células eliminadas pelos gatos atuais.
+    function detectConflicts() {
+        snapshot();
+        for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+                if (state[r][c] === Rules.CAT) autoMark(r, c);
+            }
+        }
         refresh();
-        onChange();
+        onChange(-1, -1, -1);
     }
 
+    // Revela a célula correta destacando-a (o gato não é colocado sozinho).
     function showHint(r, c) {
         refresh(new Set([r * size + c]));
-        setTimeout(refresh, 1500);
+        setTimeout(refresh, 1800);
     }
+
+    function setAutoX(v) { autoX = v; }
 
     function reset() {
         state = Array.from({ length: size }, () => new Array(size).fill(0));
+        history = [];
         refresh();
-        onChange();
+        onChange(-1, -1, -1);
     }
 
-    return { mount, getState, getRegions, getSize, placeCat, showHint, reset };
+    return {
+        mount, undo, reset, detectConflicts, showHint, setAutoX,
+        getState: () => state,
+        getRegions: () => regions,
+        getSize: () => size,
+        canUndo: () => history.length > 0,
+    };
 })();
