@@ -4,8 +4,24 @@ const Board = (() => {
     let size, regions, state, el, onChange;
     let history = [];
     let autoX = true;
+    let solution;
+    let enabled = true;
+    let hintTimer = null;
+
+    function cancelTimers() {
+        clearTimeout(errorTimer);
+        clearTimeout(hintTimer);
+        errorTimer = hintTimer = null;
+    }
+
+    function setEnabled(value) { enabled = value; }
+    function isLocked() { return locked || !enabled; }
 
     function mount(container, level, changeCb) {
+        cancelTimers();
+        locked = false;
+        enabled = true;
+        solution = Generator.solve(level.regions, level.size);
         size = level.size;
         regions = level.regions;
         onChange = changeCb;
@@ -36,7 +52,7 @@ const Board = (() => {
     }
 
     function undo() {
-        if (!history.length) return false;
+        if (isLocked() || !history.length) return false;
         state = history.pop();
         refresh();
         onChange(-1, -1, -1);
@@ -66,10 +82,46 @@ const Board = (() => {
         }
     }
 
+    let locked = false;
+    let errorTimer = null;
+
+    function cellEl(r, c) {
+        return el.children[r * size + c];
+    }
+
     function cycle(r, c) {
+        if (isLocked()) return false;
         snapshot();
-        state[r][c] = (state[r][c] + 1) % 3;
-        if (state[r][c] === Rules.CAT && autoX) autoMark(r, c);
+        // Ciclo: 0 vazio → 1 X → 2 gato → 0; estado 3 (erro) volta ao vazio.
+        state[r][c] = state[r][c] === 2 || state[r][c] === 3 ? 0 : state[r][c] + 1;
+        if (state[r][c] === Rules.CAT) {
+            const conflicts = Rules.findConflicts(state, regions, size);
+            if (conflicts.has(r * size + c) || (solution && solution[r] !== c)) {
+                // Mostra o gato tremendo com a mensagem de erro, depois vira X vermelho.
+                const reason = Rules.conflictReason(state, regions, size, r, c)[0]
+                    || 'Um gato aqui impediria completar a fase';
+                locked = true;
+                refresh();
+                cellEl(r, c).classList.add('invalid-cat');
+                onChange(r, c, 'error', reason);
+                errorTimer = setTimeout(() => {
+                    errorTimer = null;
+                    cellEl(r, c).classList.remove('invalid-cat');
+                    cellEl(r, c).classList.add('to-error');
+                    errorTimer = setTimeout(() => {
+                        errorTimer = null;
+                        cellEl(r, c).classList.remove('to-error');
+                        state[r][c] = 3;
+                        locked = false;
+                        refresh();
+                        onChange(-1, -1, -1);
+                    }, 220);
+                }, 900);
+                return;
+            } else if (autoX) {
+                autoMark(r, c);
+            }
+        }
         refresh();
         onChange(r, c, state[r][c]);
     }
@@ -79,6 +131,7 @@ const Board = (() => {
         for (const cell of el.children) {
             const r = +cell.dataset.r, c = +cell.dataset.c;
             cell.classList.toggle('marked', state[r][c] === 1);
+            cell.classList.toggle('error-mark', state[r][c] === 3);
             cell.classList.toggle('cat', state[r][c] === Rules.CAT);
             cell.classList.toggle('conflict', conflicts.has(r * size + c));
             cell.classList.toggle('hint', !!hintCells && hintCells.has(r * size + c));
@@ -87,25 +140,36 @@ const Board = (() => {
 
     // Detector: marca X em todas as células eliminadas pelos gatos atuais.
     function detectConflicts() {
-        snapshot();
+        if (isLocked()) return false;
+        const before = state.map(row => row.slice());
         for (let r = 0; r < size; r++) {
             for (let c = 0; c < size; c++) {
                 if (state[r][c] === Rules.CAT) autoMark(r, c);
             }
         }
+        const changed = state.some((row, r) => row.some((v, c) => v !== before[r][c]));
+        if (!changed) return false;
+        history.push(before);
         refresh();
         onChange(-1, -1, -1);
+        return true;
     }
 
     // Revela a célula correta destacando-a (o gato não é colocado sozinho).
     function showHint(r, c) {
+        if (isLocked()) return false;
+        clearTimeout(hintTimer);
         refresh(new Set([r * size + c]));
-        setTimeout(refresh, 1800);
+        hintTimer = setTimeout(() => { hintTimer = null; refresh(); }, 1800);
+        return true;
     }
 
     function setAutoX(v) { autoX = v; }
 
     function reset() {
+        if (!enabled) return;
+        cancelTimers();
+        locked = false;
         state = Array.from({ length: size }, () => new Array(size).fill(0));
         history = [];
         refresh();
@@ -113,10 +177,11 @@ const Board = (() => {
     }
 
     return {
-        mount, undo, reset, detectConflicts, showHint, setAutoX,
+        mount, undo, reset, detectConflicts, showHint, setAutoX, setEnabled,
         getState: () => state,
         getRegions: () => regions,
         getSize: () => size,
+        isLocked,
         canUndo: () => history.length > 0,
     };
 })();

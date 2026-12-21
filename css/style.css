@@ -146,6 +146,39 @@ body {
     content: '🐱';
 }
 
+.cell.error-mark::after {
+    content: '✕';
+    color: #e2543e;
+    font-weight: 700;
+    animation: pop .25s ease-out;
+}
+
+/* Gato inválido: pulsa vermelho e treme antes de virar X */
+@keyframes invalidShake {
+    0%, 100% { transform: translateX(0) scale(1); }
+    15% { transform: translateX(-5px) scale(1.05); }
+    30% { transform: translateX(5px) scale(1.05); }
+    45% { transform: translateX(-4px) scale(1.05); }
+    60% { transform: translateX(4px) scale(1.05); }
+    75% { transform: translateX(-2px) scale(1.02); }
+}
+
+.cell.invalid-cat {
+    outline: 3px solid #e2543e;
+    outline-offset: -3px;
+    filter: saturate(1.4);
+    animation: invalidShake .8s ease-in-out;
+}
+
+/* Transição gato → X: o emoji encolhe e some */
+.cell.to-error::after {
+    animation: catOut .22s ease-in forwards;
+}
+
+@keyframes catOut {
+    to { transform: scale(0) rotate(45deg); opacity: 0; }
+}
+
 .cell.conflict {
     outline: 3px solid #e2543e;
     outline-offset: -3px;

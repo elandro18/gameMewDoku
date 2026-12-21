@@ -52,7 +52,23 @@ const Rules = (() => {
         return count === size && findConflicts(state, regions, size).size === 0;
     }
 
-    return { CAT, findConflicts, isSolved };
+    // Explica por que o gato em (r,c) está em conflito (mensagem em pt-BR).
+    function conflictReason(state, regions, size, r, c) {
+        const reasons = [];
+        for (let i = 0; i < size; i++) {
+            for (let j = 0; j < size; j++) {
+                if (i === r && j === c) continue;
+                if (state[i][j] !== CAT) continue;
+                if (i === r) reasons.push('Já tem um gato nesta linha');
+                if (j === c) reasons.push('Já tem um gato nesta coluna');
+                if (regions[i][j] === regions[r][c]) reasons.push('Já tem um gato nesta cor');
+                if (isAdjacent(r, c, i, j)) reasons.push('Gatos não podem se tocar');
+            }
+        }
+        return [...new Set(reasons)];
+    }
+
+    return { CAT, findConflicts, isSolved, conflictReason };
 })();
 
 if (typeof module !== 'undefined') module.exports = Rules;
