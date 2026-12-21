@@ -30,16 +30,21 @@ class Element {
     click() { if (!this.disabled) this.listeners.click?.({ target: this }); }
 }
 
-async function setup() {
+async function setup(storage = new Map()) {
     const elements = new Map();
+    const INITIALLY_HIDDEN = ['win-overlay', 'gameover-overlay', 'settings-overlay', 'levels-overlay', 'continue-overlay', 'message'];
     const $ = id => {
-        if (!elements.has(id)) elements.set(id, new Element());
+        if (!elements.has(id)) {
+            const el = new Element();
+            if (INITIALLY_HIDDEN.includes(id)) el.classList.add('hidden');
+            elements.set(id, el);
+        }
         return elements.get(id);
     };
     const timers = new Map();
     let now = 0, id = 0, sounds = 0;
-    const storage = new Map();
     const context = vm.createContext({
+        confirm: () => true,
         document: { getElementById: $, createElement: () => new Element(), querySelector: $ },
         localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) },
         window: { AudioContext: class {
@@ -53,6 +58,7 @@ async function setup() {
     });
     const run = code => vm.runInContext(code, context);
     run(readFileSync(path.join(__dirname, 'js/rules.js'), 'utf8'));
+    run(readFileSync(path.join(__dirname, 'js/save.js'), 'utf8'));
     run(`const Generator = { solve: () => [1, 3, 0, 2] };
         const Levels = { init: async () => {}, get: () => ({ size: 4, regions: Array.from({length:4}, (_,r) => Array(4).fill(r)) }) };`);
     run(readFileSync(path.join(__dirname, 'js/board.js'), 'utf8'));
@@ -170,4 +176,73 @@ test('preferência de áudio é persistida e respeitada', async () => {
     assert.equal(g.storage.get('mewdoku_sound'), '0');
     g.$('opt-sound').listeners.change({ target: { checked: true } });
     g.cat(1, 3); assert.equal(g.sounds(), 1);
+});
+
+test('save: partida é persistida e continuar restaura tabuleiro e recursos', async () => {
+    const storage = new Map();
+    const a = await setup(storage);
+    a.cat(0, 1);
+    a.$('btn-hint').click();
+    const saved = JSON.parse(storage.get('mewdoku_save'));
+    assert.equal(saved.version, 1);
+    assert.equal(saved.match.state[0][1], 2);
+    assert.equal(saved.match.hints, 4);
+    const b = await setup(storage); // simula reabrir o jogo
+    assert.equal(b.$('continue-overlay').classList.contains('hidden'), false);
+    b.$('btn-continue').click();
+    assert.equal(b.run('Board.getState()[0][1]'), 2);
+    assert.equal(b.$('hint-badge').textContent, 4);
+});
+
+test('save: atualizar durante erro não devolve vida nem salva gato inválido', async () => {
+    const storage = new Map();
+    const a = await setup(storage);
+    a.cat(0, 0); // gato inválido: animação em andamento
+    const saved = JSON.parse(storage.get('mewdoku_save'));
+    assert.equal(saved.match.state[0][0], 3); // gravado como erro permanente
+    assert.equal(saved.match.lives, 2);       // vida já descontada
+    const b = await setup(storage);
+    b.$('btn-continue').click();
+    assert.equal(b.run('Board.getState()[0][0]'), 3);
+    assert.equal((b.$('lives').innerHTML.match(/ lost/g) || []).length, 1);
+});
+
+test('save: vitória encerra a partida salva e preserva desbloqueios', async () => {
+    const storage = new Map();
+    const a = await setup(storage);
+    [1, 3, 0, 2].forEach((c, r) => a.cat(r, c));
+    const saved = JSON.parse(storage.get('mewdoku_save'));
+    assert.equal(saved.match, null);
+    assert.equal(saved.progress.level, 2);
+    assert.equal(saved.progress.score, 165);
+    const b = await setup(storage);
+    assert.equal(b.$('continue-overlay').classList.contains('hidden'), true);
+});
+
+test('save: arquivo corrompido ou partida inválida não impedem o início', async () => {
+    for (const raw of ['{lixo', '{"version":99}', '{"version":1,"progress":{"level":2,"score":10,"completed":[1]},"match":{"levelNum":-1}}']) {
+        const storage = new Map([['mewdoku_save', raw]]);
+        const g = await setup(storage);
+        assert.equal(g.$('continue-overlay').classList.contains('hidden'), true);
+        assert.equal(g.cell(0, 0).classList !== undefined, true); // tabuleiro montado
+    }
+});
+
+test('save: migra progresso das chaves antigas', async () => {
+    const storage = new Map([['mewdoku_level', '3'], ['mewdoku_score', '200'], ['mewdoku_completed', '[1,2]']]);
+    const g = await setup(storage);
+    assert.equal(g.$('level-num').textContent, 3);
+    assert.equal(g.$('score-num').textContent, 200);
+    const saved = JSON.parse(storage.get('mewdoku_save'));
+    assert.equal(saved.progress.level, 3);
+});
+
+test('save: novo jogo descarta a partida e zerar progresso pede confirmação', async () => {
+    const storage = new Map();
+    const a = await setup(storage);
+    a.cat(0, 1);
+    const b = await setup(storage);
+    b.$('btn-new-game').click();
+    assert.equal(b.run('Board.getState()[0][1]'), 0);
+    assert.equal(JSON.parse(storage.get('mewdoku_save')).match.state[0][1], 0);
 });

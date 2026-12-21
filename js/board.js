@@ -17,7 +17,7 @@ const Board = (() => {
     function setEnabled(value) { enabled = value; }
     function isLocked() { return locked || !enabled; }
 
-    function mount(container, level, changeCb) {
+    function mount(container, level, changeCb, savedState) {
         cancelTimers();
         locked = false;
         enabled = true;
@@ -25,7 +25,9 @@ const Board = (() => {
         size = level.size;
         regions = level.regions;
         onChange = changeCb;
-        state = Array.from({ length: size }, () => new Array(size).fill(0));
+        state = savedState
+            ? savedState.map(row => row.slice())
+            : Array.from({ length: size }, () => new Array(size).fill(0));
         history = [];
         container.innerHTML = '';
         el = document.createElement('div');

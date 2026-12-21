@@ -6,9 +6,10 @@
     const MAX_HINTS = 5;
     const MAX_DETECTS = 2;
 
-    let levelNum = parseInt(localStorage.getItem('mewdoku_level')) || 1;
-    let score = parseInt(localStorage.getItem('mewdoku_score')) || 0;
-    let completed = JSON.parse(localStorage.getItem('mewdoku_completed') || '[]');
+    const save = Save.load(localStorage);
+    let levelNum = save.progress.level;
+    let score = save.progress.score;
+    let completed = save.progress.completed;
     let autoX = localStorage.getItem('mewdoku_autox') !== '0';
 
     let level = null;
@@ -92,15 +93,25 @@
         $('btn-restart').disabled = gameOver || won;
     }
 
-    function loadLevel(n) {
+    // Persiste só estados estáveis: nunca o gato inválido temporário da animação
+    // (na jogada errada o save já grava a célula como erro permanente, estado 3).
+    function persist(errR, errC) {
+        const state = Board.getState().map(row => row.slice());
+        if (errR >= 0) state[errR][errC] = 3;
+        save.match = { levelNum, level: { size: level.size, regions: level.regions }, state, lives, hints, detects, usedHint };
+        save.progress = { level: levelNum, score, completed };
+        Save.write(localStorage, save);
+    }
+
+    function loadLevel(n, saved) {
         levelNum = n;
-        level = Levels.get(n);
+        level = saved ? saved.level : Levels.get(n);
         level.solution = Generator.solve(level.regions, level.size);
-        lives = MAX_LIVES;
-        hints = MAX_HINTS;
-        detects = MAX_DETECTS;
-        usedHint = false;
-        gameOver = false;
+        lives = saved ? saved.lives : MAX_LIVES;
+        hints = saved ? saved.hints : MAX_HINTS;
+        detects = saved ? saved.detects : MAX_DETECTS;
+        usedHint = saved ? saved.usedHint : false;
+        gameOver = saved ? saved.lives <= 0 : false;
         won = false;
         clearTimeout(winTimer);
         clearTimeout(gameOverTimer);
@@ -109,12 +120,14 @@
         $('level-num').textContent = n;
         $('score-num').textContent = score;
         $('win-overlay').classList.add('hidden');
-        $('gameover-overlay').classList.add('hidden');
+        $('gameover-overlay').classList.toggle('hidden', !gameOver);
         msg.classList.add('hidden');
         Board.setAutoX(autoX);
-        Board.mount($('board-container'), level, onBoardChange);
+        Board.mount($('board-container'), level, onBoardChange, saved && saved.state);
+        if (gameOver) Board.setEnabled(false);
         renderCollection();
         renderTools();
+        persist();
     }
 
     function loseLife() {
@@ -138,11 +151,14 @@
             loseLife();
             msg.textContent = `${reason}! −1 🐾`;
             msg.classList.remove('hidden');
+            persist(r, c); // grava a vida perdida já como estado estável (3)
         } else if (conflicts.size) {
             msg.textContent = 'Há gatos em conflito!';
             msg.classList.remove('hidden');
+            persist();
         } else {
             msg.classList.add('hidden');
+            persist();
         }
         if (newState === Rules.CAT) playSound([660, 880]);
         renderCollection();
@@ -166,6 +182,9 @@
         }
         localStorage.setItem('mewdoku_level', Math.max(levelNum + 1, parseInt(localStorage.getItem('mewdoku_level')) || 1));
         $('score-num').textContent = score;
+        save.match = null; // vitória encerra a partida salva; desbloqueios ficam no progresso
+        save.progress = { level: Math.max(levelNum + 1, save.progress.level), score, completed };
+        Save.write(localStorage, save);
         winTimer = setTimeout(() => $('win-overlay').classList.remove('hidden'), 300);
     }
 
@@ -183,6 +202,7 @@
                 hints--;
                 usedHint = true;
                 renderTools();
+                persist();
                 return;
             }
         }
@@ -226,9 +246,13 @@
         localStorage.setItem('mewdoku_autox', autoX ? '1' : '0');
     });
     $('btn-reset-progress').addEventListener('click', () => {
+        if (!confirm('Zerar todo o progresso? Isso apaga níveis, pontuação e a partida salva.')) return;
+        localStorage.removeItem(Save.KEY);
         localStorage.removeItem('mewdoku_level');
         localStorage.removeItem('mewdoku_score');
         localStorage.removeItem('mewdoku_completed');
+        Object.assign(save, Save.defaults());
+        Save.write(localStorage, save);
         score = 0;
         completed = [];
         $('settings-overlay').classList.add('hidden');
@@ -239,7 +263,7 @@
 
     $('btn-levels').addEventListener('click', () => {
         $('settings-overlay').classList.add('hidden');
-        const maxUnlocked = parseInt(localStorage.getItem('mewdoku_level')) || 1;
+        const maxUnlocked = save.progress.level;
         const grid = $('levels-grid');
         grid.innerHTML = '';
         const total = Math.max(maxUnlocked + 3, 12);
@@ -265,5 +289,22 @@
         $('levels-overlay').classList.add('hidden');
     });
 
-    loadLevel(levelNum);
+    // --- Continuar partida ---
+
+    $('btn-continue').addEventListener('click', () => {
+        $('continue-overlay').classList.add('hidden');
+        loadLevel(save.match.levelNum, save.match);
+    });
+    $('btn-new-game').addEventListener('click', () => {
+        $('continue-overlay').classList.add('hidden');
+        save.match = null;
+        loadLevel(levelNum);
+    });
+
+    if (save.match) {
+        $('continue-level').textContent = save.match.levelNum;
+        $('continue-overlay').classList.remove('hidden');
+    } else {
+        loadLevel(levelNum);
+    }
 })();

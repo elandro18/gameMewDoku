@@ -72,9 +72,19 @@
                 <button id="btn-close-levels" class="secondary-btn">Fechar</button>
             </div>
         </div>
+
+        <div id="continue-overlay" class="overlay hidden">
+            <div class="win-card">
+                <h2>Partida em andamento</h2>
+                <p class="win-sub">Nível <span id="continue-level"></span> salvo.</p>
+                <button id="btn-continue" class="primary-btn">Continuar partida</button>
+                <button id="btn-new-game" class="secondary-btn">Novo jogo</button>
+            </div>
+        </div>
     </div>
 
     <script src="js/rules.js"></script>
+    <script src="js/save.js"></script>
     <script src="js/generator.js"></script>
     <script src="js/levels.js"></script>
     <script src="js/board.js"></script>
